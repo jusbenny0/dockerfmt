@@ -206,7 +206,12 @@ func semanticKeyIn(n *parser.Node, ctx instrContext, env fakeEnv) (string, error
 		// BuildKit collects these from a map, in no fixed order.
 		slices.Sort(c.FlagsUsed)
 		if isShellScriptHeredoc(n, ctx) {
-			c.Files[0].Data = canonicalShell(c.Files[0].Data)
+			script := c.Files[0].Data
+			if c.Files[0].Chomp {
+				// BuildKit strips the leading tabs only when building.
+				script = parser.ChompHeredocContent(script)
+			}
+			c.Files[0].Data = canonicalShell(script)
 		}
 		// The order of flags can matter (overlapping mounts), so it is kept.
 		// BuildKit finds a mount's stage ignoring case.

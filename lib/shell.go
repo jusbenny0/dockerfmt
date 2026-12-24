@@ -28,6 +28,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/moby/buildkit/frontend/dockerfile/parser"
 	"mvdan.cc/sh/v3/syntax"
 )
 
@@ -764,12 +765,18 @@ func startsWithOperator(line string) bool {
 // heredoc strips, the script is indented with tabs. The body is returned
 // unchanged if it doesn't parse.
 func formatScript(body string, c *Config, tabs bool) string {
+	written := body
+	if tabs {
+		// The shell gets the script without its leading tabs, which can
+		// decide where a heredoc inside it ends.
+		body = parser.ChompHeredocContent(body)
+	}
 	if strings.ContainsAny(body, "\v\f`") {
-		return body // see splitShellBody
+		return written // see splitShellBody
 	}
 	f, err := parseShell(body)
 	if err != nil {
-		return body
+		return written
 	}
 	var buf bytes.Buffer
 	indent := c.shellIndent()
@@ -777,7 +784,7 @@ func formatScript(body string, c *Config, tabs bool) string {
 		indent = 0
 	}
 	if err := shellPrinter(c, indent).Print(&buf, f); err != nil {
-		return body
+		return written
 	}
 	return buf.String()
 }

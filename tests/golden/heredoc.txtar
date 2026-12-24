@@ -170,3 +170,33 @@ RUN --mount=type=cache,target=/a \
     <<EOT
 echo hi
 EOT
+-- heredoc inside a chomped heredoc --
+FROM a
+RUN <<-EOF
+	set -e
+	if true; then
+		cat >/etc/app.conf <<CONF
+		[app]
+		  debug = false
+		CONF
+	fi
+	cat <<-CONF
+		x
+	CONF
+	echo   done
+EOF
+-- want --
+FROM a
+RUN <<-EOF
+set -e
+if true; then
+	cat > /etc/app.conf << CONF
+[app]
+  debug = false
+CONF
+fi
+cat <<- CONF
+	x
+CONF
+echo done
+EOF

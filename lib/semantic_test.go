@@ -52,6 +52,8 @@ func TestEquivalent(t *testing.T) {
 		{"invalid stays invalid", "ONBUILD arG\n", "ONBUILD ARG\n", true},
 		{"heredoc data changed", "COPY <<EOF /x\n  a\nEOF\n", "COPY <<EOF /x\na\nEOF\n", false},
 		{"script heredoc reformatted", "RUN <<EOF\n  echo   a\nEOF\n", "RUN <<EOF\necho a\nEOF\n", true},
+		{"chomped script heredoc reformatted", "RUN <<-EOF\n\tif a; then\n\t\techo   b\n\tfi\nEOF\n", "RUN <<-EOF\nif a; then\n\techo b\nfi\nEOF\n", true},
+		{"command added after a heredoc in a chomped script", "RUN <<-EOF\n\tcat <<X\n\ta\n\tX\nEOF\n", "RUN <<-EOF\ncat <<X\n\ta\n\tX\nX\nEOF\n", false},
 		{"data heredoc reformatted", "RUN python3 <<EOF\n  print(1)\nEOF\n", "RUN python3 <<EOF\nprint(1)\nEOF\n", false},
 	}
 	for _, tt := range tests {
