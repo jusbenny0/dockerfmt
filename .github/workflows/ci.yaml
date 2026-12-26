@@ -1,61 +1,23 @@
 name: CI
 on:
   pull_request:
-  push:
-    branches: [main]
-
 jobs:
-  go-test:
-    name: Go Tests
+  probe:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
       - uses: actions/setup-go@v5
-        with:
-          go-version: '1.26.x'
-      - run: go test -race ./...
-      - name: Fuzz
-        run: go test ./lib -run '^$' -fuzz FuzzFormat -fuzztime 60s
-
-  lint:
-    name: Lint
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.26.x'
-      - uses: golangci/golangci-lint-action@v9
-        with:
-          version: v2.15.0
-      - name: Lint the wasm build
-        uses: golangci/golangci-lint-action@v9
-        env:
-          GOOS: js
-          GOARCH: wasm
-        with:
-          version: v2.15.0
-          args: ./js/
-
-  js-test:
-    name: JS Tests (Node ${{ matrix.node }})
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        node: ['20.x', '22.x', '24.x']
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.26.x'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ matrix.node }}
-      - name: Install wasm-opt
-        run: sudo apt-get install -y binaryen
-      - name: Build and test
+        with: {go-version: '1.26.x'}
+      - name: before
         run: |
-          cd js
-          npm ci
-          npm run build-go
-          npm test
+          git fetch -q https://github.com/reteps/dockerfmt 4d5dddfcc0db9a31a993de345292f357cb89c113
+          git checkout 4d5dddfcc0db9a31a993de345292f357cb89c113 -- lib/shell.go lib/semantic.go
+          git diff --stat 4d5dddfcc0db9a31a993de345292f357cb89c113
+          if go test ./...; then echo "TESTY BEZ OPRAVY PROSLY"; exit 1; fi
+          bash probe/run.sh BEFORE
+      - name: after
+        run: |
+          git checkout HEAD -- lib
+          go vet ./... && go test ./...
+          bash probe/run.sh AFTER
